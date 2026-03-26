@@ -12,26 +12,25 @@ export function renderWallList(walls, container, onDelete, onUpdate) {
     wallDiv.style.borderLeft = '4px solid var(--accent-cyan)';
     
     wallDiv.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-        <span style="color: var(--accent-cyan); font-weight: 600;">${wall.name}</span>
-        <button class="secondary delete-btn" data-id="${wall.id}" style="color: #ef4444; border: none; background: none; font-size: 1.2rem; cursor: pointer;">&times;</button>
+      <div style="margin-bottom: 0.75rem;">
+        <span style="color: var(--accent-cyan); font-weight: 600; font-size: 0.9rem;">${wall.name}</span>
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
         <div class="wall-input-group">
-          <label>X-Pos (ft)</label>
+          <label>b — Length (ft)</label>
+          <input type="number" step="0.1" value="${wall.b}" data-id="${wall.id}" data-prop="b">
+        </div>
+        <div class="wall-input-group">
+          <label>h — Height (ft)</label>
+          <input type="number" step="0.1" value="${wall.h}" data-id="${wall.id}" data-prop="h">
+        </div>
+        <div class="wall-input-group">
+          <label>X-Position (ft)</label>
           <input type="number" step="0.1" value="${wall.cx}" data-id="${wall.id}" data-prop="cx">
         </div>
         <div class="wall-input-group">
-          <label>Length (ft)</label>
-          <input type="number" step="0.1" value="${wall.length}" data-id="${wall.id}" data-prop="length">
-        </div>
-        <div class="wall-input-group">
-          <label>Height (ft)</label>
-          <input type="number" step="0.1" value="${wall.height}" data-id="${wall.id}" data-prop="height">
-        </div>
-        <div class="wall-input-group">
-          <label>Nailing o.c. (in)</label>
+          <label>Nail Spacing o.c. (in)</label>
           <select data-id="${wall.id}" data-prop="nailSpacing">
              <option value="6" ${wall.nailSpacing === 6 ? 'selected' : ''}>6"</option>
              <option value="4" ${wall.nailSpacing === 4 ? 'selected' : ''}>4"</option>
@@ -40,13 +39,13 @@ export function renderWallList(walls, container, onDelete, onUpdate) {
           </select>
         </div>
         <div class="wall-input-group">
-          <label>Hold-Down</label>
+          <label>Δa — Hold-Down Model</label>
           <select data-id="${wall.id}" data-prop="hduModel">
              ${LookupTables.holdDowns.map(h => `<option value="${h.model}" ${wall.hduModel === h.model ? 'selected' : ''}>${h.model}</option>`).join('')}
           </select>
         </div>
         <div class="wall-input-group">
-          <label>Chord Qty/Size</label>
+          <label>A — Chord: Qty × Size</label>
           <div style="display: flex; gap: 0.25rem;">
              <input type="number" value="${wall.chordQty}" data-id="${wall.id}" data-prop="chordQty" style="flex: 1; padding: 0.5rem;">
              <select data-id="${wall.id}" data-prop="chordSize" style="flex: 2;">
@@ -55,24 +54,47 @@ export function renderWallList(walls, container, onDelete, onUpdate) {
           </div>
         </div>
       </div>
+
+      <button class="delete-btn" data-id="${wall.id}" style="
+        margin-top: 0.75rem;
+        width: 100%;
+        background: transparent;
+        border: 1px solid rgba(239,68,68,0.4);
+        color: #ef4444;
+        font-size: 0.78rem;
+        padding: 0.45rem;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        letter-spacing: 0.02em;
+        transition: background 0.2s, border-color 0.2s;
+      " onmouseover="this.style.background='rgba(239,68,68,0.12)'; this.style.borderColor='#ef4444';"
+         onmouseout="this.style.background='transparent'; this.style.borderColor='rgba(239,68,68,0.4)';"
+      >Delete Wall</button>
     `;
     container.appendChild(wallDiv);
 
-    wallDiv.querySelectorAll('input, select').forEach((el) => {
-      const eventType = el.tagName === 'SELECT' ? 'change' : 'input';
-      el.addEventListener(eventType, (e) => {
-        const id = parseInt(e.target.dataset.id);
+    // SELECT elements — commit immediately on change
+    wallDiv.querySelectorAll('select').forEach((el) => {
+      el.addEventListener('change', (e) => {
+        const id   = parseInt(e.target.dataset.id);
         const prop = e.target.dataset.prop;
-        let val = e.target.value;
-        
-        // Robust numeric conversion for structural parameters
-        if (['nailSpacing', 'chordQty', 'height', 'cx', 'length'].includes(prop)) {
-            val = parseFloat(val);
-        }
-        
-        if (!isNaN(val) || el.tagName === 'SELECT') {
-            onUpdate(id, prop, val);
-        }
+        onUpdate(id, prop, e.target.value);
+      });
+    });
+
+    // NUMBER inputs — commit on blur only (prevents re-render mid-typing)
+    // focus → select all so the user can immediately type a replacement value
+    wallDiv.querySelectorAll('input[type="number"]').forEach((el) => {
+      el.addEventListener('focus', (e) => e.target.select());
+
+      el.addEventListener('blur', (e) => {
+        const id   = parseInt(e.target.dataset.id);
+        const prop = e.target.dataset.prop;
+        const numericProps = ['nailSpacing', 'chordQty', 'h', 'b', 'cx'];
+        let val = numericProps.includes(prop)
+          ? parseFloat(e.target.value)
+          : e.target.value;
+        if (!isNaN(val)) onUpdate(id, prop, val);
       });
     });
 
@@ -131,6 +153,58 @@ export function renderResults(results, container) {
           `).join('')}
         </tbody>
       </table>
+    </div>
+  `;
+}
+
+export function renderLookupManager(container) {
+  container.innerHTML = `
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+      <div>
+        <h3 style="color: var(--accent-cyan); margin-bottom: 1rem; font-size: 0.9rem;">Allowable Unit Shear (v_asd) - plf</h3>
+        <table style="width: 100%; font-size: 0.75rem; border-collapse: collapse;">
+          <thead style="border-bottom: 1px solid var(--border-color);">
+            <tr>
+              <th style="padding: 0.5rem; text-align: left;">Sheathing</th>
+              <th style="padding: 0.5rem; text-align: left;">Nail</th>
+              <th style="padding: 0.5rem; text-align: left;">Spacing</th>
+              <th style="padding: 0.5rem; text-align: left;">Nominal (plf)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${LookupTables.vNominal.map(v => `
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
+                <td style="padding: 0.5rem;">${v.thickness}</td>
+                <td style="padding: 0.5rem;">${v.nailSize}</td>
+                <td style="padding: 0.5rem;">${v.spacing}"</td>
+                <td style="padding: 0.5rem;">${v.v}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      
+      <div>
+        <h3 style="color: var(--accent-cyan); margin-bottom: 1rem; font-size: 0.9rem;">Hold-Down Capacities (lbs)</h3>
+        <table style="width: 100%; font-size: 0.75rem; border-collapse: collapse;">
+          <thead style="border-bottom: 1px solid var(--border-color);">
+            <tr>
+              <th style="padding: 0.5rem; text-align: left;">Model</th>
+              <th style="padding: 0.5rem; text-align: left;">Delta_a (in)</th>
+              <th style="padding: 0.5rem; text-align: left;">Allowable (lbs)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${LookupTables.holdDowns.map(h => `
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
+                <td style="padding: 0.5rem;">${h.model}</td>
+                <td style="padding: 0.5rem;">${h.deltaA}</td>
+                <td style="padding: 0.5rem;">${h.T}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
     </div>
   `;
 }

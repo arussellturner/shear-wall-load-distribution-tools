@@ -17,9 +17,9 @@ let globalConfig = {
 };
 
 let walls = [
-  new ShearWall(1, 'Wall A', { x1: 10, y1: 0, x2: 10, y2: 10, height: 10, nailSpacing: 6 }),
-  new ShearWall(2, 'Wall B', { x1: 25, y1: 0, x2: 25, y2: 10, height: 10, nailSpacing: 4 }),
-  new ShearWall(3, 'Wall C', { x1: 40, y1: 0, x2: 40, y2: 10, height: 10, nailSpacing: 2 }),
+  new ShearWall(1, 'Wall A', { x1: 10, y1: 0, x2: 20, y2: 0, h: 10, nailSpacing: 6 }),
+  new ShearWall(2, 'Wall B', { x1: 25, y1: 0, x2: 35, y2: 0, h: 10, nailSpacing: 4 }),
+  new ShearWall(3, 'Wall C', { x1: 40, y1: 0, x2: 50, y2: 0, h: 10, nailSpacing: 2 }),
 ];
 
 let currentResults = null;
@@ -68,9 +68,14 @@ function calculate() {
 function addWall() {
   const id = Date.now();
   const name = `Wall ${String.fromCharCode(65 + (walls.length % 26))}`;
-  const lastWall = walls[walls.length-1];
-  const newX = (lastWall?.cx || 0) + 15;
-  walls.push(new ShearWall(id, name, { x1: newX, y1: 0, x2: newX, y2: 10, height: 10 }));
+  const lastWall = walls[walls.length - 1];
+  const newCx = (lastWall?.cx || 0) + 15;
+  const newB  = 10;
+  walls.push(new ShearWall(id, name, {
+    x1: newCx - newB / 2, y1: 0,
+    x2: newCx + newB / 2, y2: 0,
+    h: 10,
+  }));
   updateUI();
 }
 
@@ -82,20 +87,29 @@ function deleteWall(id) {
 
 function updateWall(id, prop, value) {
   const wall = walls.find((w) => w.id === id);
-  if (wall) {
-    if (prop === 'cx' || prop === 'x1' || prop === 'x2') {
-        wall.x1 = value;
-        wall.x2 = value;
-        wall.cx = value;
-    } else {
-        wall[prop] = value;
-        // Re-calculate length if x coordinates changed (standard)
-        wall.length = Math.sqrt(Math.pow(wall.x2 - wall.x1, 2) + Math.pow(wall.y2 - wall.y1, 2));
-    }
-    
-    if (currentResults) calculate();
-    else updateUI();
+  if (!wall) return;
+
+  if (prop === 'cx') {
+    // Move the wall horizontally; keep its current length
+    const half = wall.b / 2;
+    wall.x1 = value - half;
+    wall.x2 = value + half;
+    wall.cx = value;
+  } else if (prop === 'b') {
+    // Resize length: keep cx, expand x1/x2 symmetrically
+    wall.b = value;
+    wall.length = value;          // legacy alias
+    wall.x1 = wall.cx - value / 2;
+    wall.x2 = wall.cx + value / 2;
+  } else if (prop === 'h') {
+    wall.h = value;
+    wall.height = value;          // legacy alias
+  } else {
+    wall[prop] = value;
   }
+
+  if (currentResults) calculate();
+  else updateUI();
 }
 
 function updateGlobal(id, value) {
@@ -106,6 +120,11 @@ function updateGlobal(id, value) {
 // --- Listeners ---
 addWallBtn.addEventListener('click', addWall);
 calculateBtn.addEventListener('click', calculate);
+
+// Global: select-all text when clicking into any number input
+document.addEventListener('focusin', (e) => {
+  if (e.target.type === 'number') e.target.select();
+});
 
 document.getElementById('global-species').addEventListener('change', (e) => updateGlobal('species', e.target.value));
 document.getElementById('global-sheathing').addEventListener('change', (e) => updateGlobal('sheathing', e.target.value));

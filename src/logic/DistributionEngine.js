@@ -15,17 +15,16 @@ export class DistributionEngine {
    * Distribute a lateral load V_total and optimize components.
    */
   calculateRigid(V_total, x_load) {
-    const wallsY = this.walls.filter((w) => w.isVertical);
-    if (wallsY.length === 0) return { error: 'No vertical walls.' };
+    const activePiers = this.walls.filter((w) => w.b > 0);
+    if (activePiers.length === 0) return { error: 'No shear wall piers defined.' };
 
-    // 1. Calculate stiffness k for each wall based on current config
-    const rigidities = wallsY.map((wall) => ({
+    // 2. Center of Rigidity (CR)
+    const rigidities = activePiers.map((wall) => ({
       id: wall.id,
       k: wall.getStiffness(this.globalConfig),
       cx: wall.cx,
     }));
 
-    // 2. Center of Rigidity (CR)
     let sumK = 0;
     let sumKX = 0;
     rigidities.forEach((r) => {
@@ -51,19 +50,32 @@ export class DistributionEngine {
       let v_actual_plf = 0;
       let suggestions = null;
 
-      if (wall.isVertical) {
+      if (wall.b > 0) {
         const k = wall.getStiffness(this.globalConfig);
-        v_direct = (k / sumK) * V_total;
-        v_torsional = (Mt * k * (wall.cx - crX)) / J;
-        const v_total_kips = v_direct + v_torsional;
-        v_actual_plf = (v_total_kips * 1000) / wall.length;
+        v_direct    = (k / sumK) * V_total;
+        v_torsional = (Mt * k * (wall.cx - crX)) / (J || 1);
+        const V_wall_kips = v_direct + v_torsional;   // kips
 
-        // Optimization Optimization
-        const optimalSpacing = getOptimalSpacing(v_actual_plf, this.globalConfig.sheathing, this.globalConfig.nailSize, this.asdFactor);
-        const allowableV = getAllowableShear(this.globalConfig.sheathing, this.globalConfig.nailSize, wall.nailSpacing, this.asdFactor);
-        
-        // Uplift for HDU: T = M / L = (V * h) / L
-        const uplift_lbs = (v_total_kips * 1000 * wall.height) / wall.length;
+        // Unit shear v (plf) = V_wall / b
+        const b = wall.b;
+        v_actual_plf = b > 0 ? (V_wall_kips * 1000) / b : 0;
+
+        // Allowable shear for display (ASD)
+        const allowableV = getAllowableShear(
+          this.globalConfig.sheathing, this.globalConfig.nailSize,
+          wall.nailSpacing, this.asdFactor
+        ) * wall.getAspectRatioFactor();
+
+        // Optimal nail spacing and HDU
+        const optimalSpacing = getOptimalSpacing(
+          v_actual_plf, this.globalConfig.sheathing,
+          this.globalConfig.nailSize, this.asdFactor
+        );
+
+        // Uplift T = (v × h²) / (2 × b)  → same as moment/arm
+        // Simplified: T = V_wall × h / b  (overturning / length)
+        const h = wall.h;
+        const uplift_lbs = b > 0 ? (V_wall_kips * 1000 * h) / b : 0;
         const optimalHDU = getOptimalHDU(uplift_lbs);
 
         suggestions = {
@@ -81,7 +93,7 @@ export class DistributionEngine {
         direct: v_direct,
         torsional: v_torsional,
         total: v_direct + v_torsional,
-        v_plf: v_actual_plf,
+        v_actual_plf,
         ...suggestions,
       };
     });

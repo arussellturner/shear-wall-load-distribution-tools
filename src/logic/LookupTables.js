@@ -121,3 +121,15 @@ export function getOptimalHDU(T_actual) {
     }
     return options[options.length-1]; // Return largest if exceeded
 }
+
+/**
+ * Aspect-ratio reduction factor per SDPWS §4.3.3.2
+ * C_ar = 1.25 - 0.125·(h/b)  for 2 < h/b ≤ 3.5
+ * Returns 0 if aspect ratio > 3.5 (wall not permitted).
+ */
+export function getAspectReductionFactor(h, b) {
+    const ratio = h / b;
+    if (ratio > 3.5) return 0;
+    if (ratio > 2.0) return 1.25 - 0.125 * ratio;
+    return 1.0;
+}
