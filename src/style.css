@@ -74,6 +74,7 @@ h1 {
   flex-direction: column;
   gap: 1.5rem;
   overflow-y: auto;
+  overflow-x: hidden;
   padding-right: 0.5rem;
 }
 
@@ -132,11 +133,13 @@ input, select, button {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border-color);
   border-radius: 0.5rem;
-  padding: 0.6rem 1rem;
+  padding: 0.6rem 0.8rem;
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   transition: var(--transition);
+  width: 100%;
+  min-width: 0;
 }
 
 input:focus, select:focus {
@@ -165,16 +168,23 @@ button.secondary {
 
 .wall-entry {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 40px;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
+  grid-template-columns: repeat(3, 1fr) 30px;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
   align-items: center;
 }
 
-.wall-entry label {
-  font-size: 0.75rem;
+.wall-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.wall-input-group label {
+  font-size: 0.65rem;
   color: var(--text-secondary);
-  grid-column: span 3;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 /* Scrollbar Styling */
@@ -192,10 +202,37 @@ button.secondary {
   background: var(--text-secondary);
 }
 
+.modal {
+  display: none;
+  background-color: var(--bg-dark);
+  box-shadow: 0 0 50px rgba(0,0,0,0.8);
+  transition: var(--transition);
+}
+
+.wall-entry-card {
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-color);
+  border-radius: 0.75rem;
+}
+
+.wall-entry-card select {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.wall-input-group select {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-color);
+  border-radius: 0.4rem;
+  color: var(--text-primary);
+}
+
 @media (max-width: 1024px) {
   #app {
     grid-template-columns: 1fr;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     overflow-y: auto;
     height: auto;
   }

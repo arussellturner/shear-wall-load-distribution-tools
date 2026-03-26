@@ -22,6 +22,35 @@
         </div>
       </header>
 
+      <!-- Global Settings & Tab Bar -->
+      <div id="top-settings" class="card" style="grid-column: 1 / -1; margin-bottom: -1rem; display: flex; gap: 2rem; align-items: flex-end; padding: 1rem 2rem;">
+        <div class="wall-input-group" style="flex: 1;">
+          <label>Lumber Species</label>
+          <select id="global-species">
+            <option value="Douglas Fir-L">Douglas Fir-L</option>
+            <option value="Hem-Fir">Hem-Fir</option>
+            <option value="Spruce-Pine-Fir">Spruce-Pine-Fir</option>
+          </select>
+        </div>
+        <div class="wall-input-group" style="flex: 1;">
+          <label>Sheathing</label>
+          <select id="global-sheathing">
+            <option value="7/16&quot;">7/16" OSB/Ply</option>
+            <option value="15/32&quot;">15/32" OSB/Ply</option>
+          </select>
+        </div>
+        <div class="wall-input-group" style="flex: 1;">
+          <label>Nail Size</label>
+          <select id="global-nail-size">
+            <option value="8d">8d Common</option>
+            <option value="10d">10d Common</option>
+          </select>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button id="view-lookups-btn" class="secondary">View Lookup Tables</button>
+        </div>
+      </div>
+
       <aside class="sidebar">
         <!-- Wall Input Section -->
         <section class="card" id="wall-inputs-card">
@@ -38,7 +67,7 @@
         </section>
 
         <!-- Loading Section -->
-        <section class="card" id="load-inputs-card">
+        <section class="card" id="load-inputs-card" style="margin-top: 0.5rem;">
           <h2 class="card-title">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 19V5M5 12l7-7 7 7" />
@@ -47,7 +76,7 @@
           </h2>
           <div class="controls">
             <input type="number" id="load-magnitude" placeholder="Force (kips)" value="10">
-            <input type="number" id="load-location" placeholder="Loc (ft)" value="0">
+            <input type="number" id="load-location" placeholder="Loc (ft)" value="25.5">
           </div>
         </section>
 
@@ -60,19 +89,30 @@
             Results
           </h2>
           <div id="results-content">
-            <p style="color: var(--text-secondary); font-size: 0.85rem;">Input walls and calculate to see results.</p>
+            <p style="color: var(--text-secondary); font-size: 0.85rem;">Input walls and calculate.</p>
           </div>
         </section>
       </aside>
 
       <main class="main-content">
         <section class="visualization" id="canvas-container">
-          <!-- Canvas or SVG will be injected here -->
+          <!-- SVG Plan View -->
           <div style="position: absolute; bottom: 1rem; right: 1rem; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;">
             Plan View (X-Y Plane)
           </div>
         </section>
       </main>
+
+      <!-- Lookup Table Modal/Overlay -->
+      <div id="lookup-modal" class="modal" style="display: none; position: fixed; inset: 2rem; background: var(--bg-dark); border: 2px solid var(--accent-blue); border-radius: 1.5rem; z-index: 1000; padding: 2rem; box-shadow: 0 0 50px rgba(0,0,0,0.8);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+          <h2 style="font-size: 1.5rem;">Engineering Lookup Tables (NDS SDPWS)</h2>
+          <button id="close-lookup-btn" style="background: transparent; border: 1px solid var(--text-secondary); color: var(--text-secondary);">Close Manager</button>
+        </div>
+        <div id="lookup-editor-content" style="overflow-y: auto; height: 80%;">
+          <!-- Lookup tables will be injected here -->
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

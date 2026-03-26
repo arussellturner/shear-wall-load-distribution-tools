@@ -1,18 +1,24 @@
 /**
- * Main Entry Point for Shear Wall Load Distribution Tool
+ * Main Entry Point for NDS SDPWS Shear Wall Tool
  */
 
 import './style.css';
 import { ShearWall } from './logic/ShearWall.js';
 import { DistributionEngine } from './logic/DistributionEngine.js';
-import { renderWallList, renderResults } from './ui.js';
+import { renderWallList, renderResults, renderLookupManager } from './ui.js';
 import { renderPlanView } from './components/PlanView.js';
 
 // --- State ---
+let globalConfig = {
+  species: 'Douglas Fir-L',
+  sheathing: '7/16"',
+  nailSize: '8d',
+};
+
 let walls = [
-  new ShearWall(1, 'Wall A', 10, 0, 10, 20),
-  new ShearWall(2, 'Wall B', 30, 0, 30, 15),
-  new ShearWall(3, 'Wall C', 50, 0, 50, 10),
+  new ShearWall(1, 'Wall A', { x1: 10, y1: 0, x2: 10, y2: 10, height: 10, nailSpacing: 6 }),
+  new ShearWall(2, 'Wall B', { x1: 25, y1: 0, x2: 25, y2: 10, height: 10, nailSpacing: 4 }),
+  new ShearWall(3, 'Wall C', { x1: 40, y1: 0, x2: 40, y2: 10, height: 10, nailSpacing: 2 }),
 ];
 
 let currentResults = null;
@@ -27,10 +33,16 @@ const diaphragmSelect = document.getElementById('diaphragm-type');
 const loadMagnitudeInput = document.getElementById('load-magnitude');
 const loadLocationInput = document.getElementById('load-location');
 
+// Modal Elements
+const lookupModal = document.getElementById('lookup-modal');
+const viewLookupsBtn = document.getElementById('view-lookups-btn');
+const closeLookupBtn = document.getElementById('close-lookup-btn');
+const lookupEditorContent = document.getElementById('lookup-editor-content');
+
 // --- Functions ---
 
 function updateUI() {
-  renderWallList(walls, wallListContainer, deleteWall);
+  renderWallList(walls, wallListContainer, deleteWall, updateWall);
   renderPlanView(walls, currentResults, canvasContainer);
   if (currentResults) {
     renderResults(currentResults, resultsContainer);
@@ -38,7 +50,7 @@ function updateUI() {
 }
 
 function calculate() {
-  const engine = new DistributionEngine(walls);
+  const engine = new DistributionEngine(walls, globalConfig);
   const V_total = parseFloat(loadMagnitudeInput.value) || 0;
   const x_load = parseFloat(loadLocationInput.value) || 0;
   const type = diaphragmSelect.value;
@@ -57,22 +69,57 @@ function addWall() {
   const name = `Wall ${String.fromCharCode(65 + (walls.length % 26))}`;
   const lastWall = walls[walls.length-1];
   const newX = (lastWall?.cx || 0) + 15;
-  walls.push(new ShearWall(id, name, newX, 0, newX, 15));
+  walls.push(new ShearWall(id, name, { x1: newX, y1: 0, x2: newX, y2: 10, height: 10 }));
   updateUI();
 }
 
 function deleteWall(id) {
   walls = walls.filter((w) => w.id !== id);
-  if (currentResults) {
-      calculate(); // Recalculate if result was visible
-  } else {
-      updateUI();
+  if (currentResults) calculate();
+  else updateUI();
+}
+
+function updateWall(id, prop, value) {
+  const wall = walls.find((w) => w.id === id);
+  if (wall) {
+    if (prop === 'cx' || prop === 'x1' || prop === 'x2') {
+        wall.x1 = value;
+        wall.x2 = value;
+        wall.cx = value;
+    } else {
+        wall[prop] = value;
+        // Re-calculate length if x coordinates changed (standard)
+        wall.length = Math.sqrt(Math.pow(wall.x2 - wall.x1, 2) + Math.pow(wall.y2 - wall.y1, 2));
+    }
+    
+    if (currentResults) calculate();
+    else updateUI();
   }
+}
+
+function updateGlobal(id, value) {
+  globalConfig[id] = value;
+  if (currentResults) calculate();
 }
 
 // --- Listeners ---
 addWallBtn.addEventListener('click', addWall);
 calculateBtn.addEventListener('click', calculate);
+
+document.getElementById('global-species').addEventListener('change', (e) => updateGlobal('species', e.target.value));
+document.getElementById('global-sheathing').addEventListener('change', (e) => updateGlobal('sheathing', e.target.value));
+document.getElementById('global-nail-size').addEventListener('change', (e) => updateGlobal('nailSize', e.target.value));
+
+// Modal Listeners
+viewLookupsBtn.addEventListener('click', () => {
+  renderLookupManager(lookupEditorContent);
+  lookupModal.style.display = 'block';
+});
+
+closeLookupBtn.addEventListener('click', () => {
+  lookupModal.style.display = 'none';
+  calculate(); // Refresh with potential changes
+});
 
 // Observe container resize
 window.addEventListener('resize', () => {
@@ -81,4 +128,4 @@ window.addEventListener('resize', () => {
 
 // Initial Render
 updateUI();
-console.log('Shear Wall Tool Initialized');
+console.log('NDS SPDWS Shear Wall Tool Initialized');
