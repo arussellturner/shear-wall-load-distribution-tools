@@ -13,6 +13,7 @@ let globalConfig = {
   species: 'Douglas Fir-L',
   sheathing: '7/16"',
   nailSize: '8d',
+  designMode: 'wind',
 };
 
 let walls = [
@@ -109,6 +110,7 @@ calculateBtn.addEventListener('click', calculate);
 document.getElementById('global-species').addEventListener('change', (e) => updateGlobal('species', e.target.value));
 document.getElementById('global-sheathing').addEventListener('change', (e) => updateGlobal('sheathing', e.target.value));
 document.getElementById('global-nail-size').addEventListener('change', (e) => updateGlobal('nailSize', e.target.value));
+document.getElementById('design-mode').addEventListener('change', (e) => updateGlobal('designMode', e.target.value));
 
 // Modal Listeners
 viewLookupsBtn.addEventListener('click', () => {

@@ -1,22 +1,24 @@
 /**
- * Distribution Engine modified for NDS SDPWS stiffness.
+ * Distribution Engine modified for NDS SDPWS with Optimization & Units
  */
 import { ShearWall } from './ShearWall.js';
+import { getAllowableShear, getOptimalSpacing, getOptimalHDU, LookupTables } from './LookupTables.js';
 
 export class DistributionEngine {
   constructor(walls = [], globalConfig = {}) {
     this.walls = walls;
     this.globalConfig = globalConfig;
+    this.asdFactor = globalConfig.designMode === 'wind' ? 2.0 : 2.8;
   }
 
   /**
-   * Distribute a lateral load V_total assuming a rigid diaphragm.
+   * Distribute a lateral load V_total and optimize components.
    */
   calculateRigid(V_total, x_load) {
     const wallsY = this.walls.filter((w) => w.isVertical);
-    if (wallsY.length === 0) return { error: 'No vertical walls to support Y-direction load.' };
+    if (wallsY.length === 0) return { error: 'No vertical walls.' };
 
-    // 1. Calculate stiffness k for each wall based on NDS deflection
+    // 1. Calculate stiffness k for each wall based on current config
     const rigidities = wallsY.map((wall) => ({
       id: wall.id,
       k: wall.getStiffness(this.globalConfig),
@@ -30,7 +32,6 @@ export class DistributionEngine {
       sumK += r.k;
       sumKX += r.k * r.cx;
     });
-
     const crX = sumKX / sumK;
 
     // 3. Torsional Moment (Mt)
@@ -43,15 +44,35 @@ export class DistributionEngine {
       J += r.k * Math.pow(r.cx - crX, 2);
     });
 
-    // 5. Individual wall forces
+    // 5. Force Distribution & Component Optimization
     const wallResults = this.walls.map((wall) => {
       let v_direct = 0;
       let v_torsional = 0;
+      let v_actual_plf = 0;
+      let suggestions = null;
 
       if (wall.isVertical) {
         const k = wall.getStiffness(this.globalConfig);
         v_direct = (k / sumK) * V_total;
         v_torsional = (Mt * k * (wall.cx - crX)) / J;
+        const v_total_kips = v_direct + v_torsional;
+        v_actual_plf = (v_total_kips * 1000) / wall.length;
+
+        // Optimization Optimization
+        const optimalSpacing = getOptimalSpacing(v_actual_plf, this.globalConfig.sheathing, this.globalConfig.nailSize, this.asdFactor);
+        const allowableV = getAllowableShear(this.globalConfig.sheathing, this.globalConfig.nailSize, wall.nailSpacing, this.asdFactor);
+        
+        // Uplift for HDU: T = M / L = (V * h) / L
+        const uplift_lbs = (v_total_kips * 1000 * wall.height) / wall.length;
+        const optimalHDU = getOptimalHDU(uplift_lbs);
+
+        suggestions = {
+          optimalSpacing,
+          allowableV,
+          isOverloaded: v_actual_plf > allowableV,
+          uplift: uplift_lbs,
+          suggestedHDU: optimalHDU.model,
+        };
       }
 
       return {
@@ -60,6 +81,8 @@ export class DistributionEngine {
         direct: v_direct,
         torsional: v_torsional,
         total: v_direct + v_torsional,
+        v_plf: v_actual_plf,
+        ...suggestions,
       };
     });
 
@@ -67,38 +90,18 @@ export class DistributionEngine {
       crX,
       eccentricity,
       Mt,
+      vTotal: V_total,
+      xLoad: x_load,
       wallResults,
       diaphragm: 'rigid',
     };
   }
 
-  /**
-   * Proportional distribution for flexible diaphragms based on stiffness.
-   * (Actually, flexible should be tributary area, but since the user asked for equal deflection calculation method, they might mean that even in flexible cases we consider the wall properties).
-   * Note: Pure flexible is tributary, but many engineers use stiffness even in flexible for comparative purposes.
-   * We'll stick to a simple proportional for now unless the user clarifies tributary spans.
-   */
   calculateFlexible(V_total, x_load) {
-    const wallsY = this.walls.filter((w) => w.isVertical);
-    if (wallsY.length === 0) return { error: 'No vertical walls.' };
-
-    let sumK = 0;
-    wallsY.forEach((w) => (sumK += w.getStiffness(this.globalConfig)));
-
-    const wallResults = this.walls.map((wall) => {
-        let totalForce = 0;
-        if (wall.isVertical) {
-            totalForce = (wall.getStiffness(this.globalConfig) / sumK) * V_total;
-        }
-        return {
-            id: wall.id,
-            name: wall.name,
-            direct: totalForce,
-            torsional: 0,
-            total: totalForce,
-        };
-    });
-
-    return { wallResults, diaphragm: 'flexible' };
+    // Proportional to stiffness even in flexible for "equal deflection" method requested
+    const rigidData = this.calculateRigid(V_total, x_load);
+    rigidData.diaphragm = 'flexible';
+    rigidData.wallResults.forEach(r => r.torsional = 0); // No torsion in flexible
+    return rigidData;
   }
 }
