@@ -1,60 +1,84 @@
-import './style.css'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import { setupCounter } from './counter.js'
+/**
+ * Main Entry Point for Shear Wall Load Distribution Tool
+ */
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src=${viteLogo} class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+import './style.css';
+import { ShearWall } from './logic/ShearWall.js';
+import { DistributionEngine } from './logic/DistributionEngine.js';
+import { renderWallList, renderResults } from './ui.js';
+import { renderPlanView } from './components/PlanView.js';
 
-<div class="ticks"></div>
+// --- State ---
+let walls = [
+  new ShearWall(1, 'Wall A', 10, 0, 10, 20),
+  new ShearWall(2, 'Wall B', 30, 0, 30, 15),
+  new ShearWall(3, 'Wall C', 50, 0, 50, 10),
+];
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src=${viteLogo} alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+let currentResults = null;
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+// --- DOM Elements ---
+const wallListContainer = document.getElementById('wall-list');
+const resultsContainer = document.getElementById('results-content');
+const canvasContainer = document.getElementById('canvas-container');
+const addWallBtn = document.getElementById('add-wall-btn');
+const calculateBtn = document.getElementById('calculate-btn');
+const diaphragmSelect = document.getElementById('diaphragm-type');
+const loadMagnitudeInput = document.getElementById('load-magnitude');
+const loadLocationInput = document.getElementById('load-location');
 
-setupCounter(document.querySelector('#counter'))
+// --- Functions ---
+
+function updateUI() {
+  renderWallList(walls, wallListContainer, deleteWall);
+  renderPlanView(walls, currentResults, canvasContainer);
+  if (currentResults) {
+    renderResults(currentResults, resultsContainer);
+  }
+}
+
+function calculate() {
+  const engine = new DistributionEngine(walls);
+  const V_total = parseFloat(loadMagnitudeInput.value) || 0;
+  const x_load = parseFloat(loadLocationInput.value) || 0;
+  const type = diaphragmSelect.value;
+
+  if (type === 'rigid') {
+    currentResults = engine.calculateRigid(V_total, x_load);
+  } else {
+    currentResults = engine.calculateFlexible(V_total, x_load);
+  }
+
+  updateUI();
+}
+
+function addWall() {
+  const id = Date.now();
+  const name = `Wall ${String.fromCharCode(65 + (walls.length % 26))}`;
+  const lastWall = walls[walls.length-1];
+  const newX = (lastWall?.cx || 0) + 15;
+  walls.push(new ShearWall(id, name, newX, 0, newX, 15));
+  updateUI();
+}
+
+function deleteWall(id) {
+  walls = walls.filter((w) => w.id !== id);
+  if (currentResults) {
+      calculate(); // Recalculate if result was visible
+  } else {
+      updateUI();
+  }
+}
+
+// --- Listeners ---
+addWallBtn.addEventListener('click', addWall);
+calculateBtn.addEventListener('click', calculate);
+
+// Observe container resize
+window.addEventListener('resize', () => {
+    renderPlanView(walls, currentResults, canvasContainer);
+});
+
+// Initial Render
+updateUI();
+console.log('Shear Wall Tool Initialized');
